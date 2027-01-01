@@ -2,6 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { PhotoItem } from '../core/types.ts';
 import styles from './CorkboardCanvas.module.css';
 
+function getItemTilt(id: string): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) {
+    hash = (hash * 37 + id.charCodeAt(i)) | 0;
+  }
+  return ((Math.abs(hash) % 51) - 25) / 10; // -2.5 to +2.5 deg
+}
+
 interface PhotoCardProps {
   item: PhotoItem;
   x: number;
@@ -60,12 +68,16 @@ export const PhotoCard: React.FC<PhotoCardProps> = ({
     }
   };
 
+  const tilt = getItemTilt(item.id);
+
   return (
     <div
       className={`${styles.card} ${styles.photoCard} ${
         selected ? styles.cardSelected : ''
       } ${isLinkSource ? styles.cardLinkSource : ''}`}
-      style={{ left: x, top: y }}
+      style={{ left: x, top: y, transform: `rotate(${tilt}deg)` }}
+      tabIndex={0}
+      onFocus={onSelect}
       onPointerDown={(e) => {
         e.stopPropagation();
         if (linkModeActive && !readOnly) {
@@ -73,46 +85,55 @@ export const PhotoCard: React.FC<PhotoCardProps> = ({
           return;
         }
         onSelect();
+        if (!readOnly && (e.target as HTMLElement).tagName !== 'INPUT') {
+          onStartDrag(e);
+        }
       }}
     >
       <div className={styles.pin} />
-      <div
-        className={styles.cardHeader}
-        onPointerDown={(e) => {
-          if (linkModeActive || readOnly) return;
-          e.stopPropagation();
-          onSelect();
-          onStartDrag(e);
-        }}
-      >
-        <span style={{ fontSize: 11, color: 'rgba(42,33,24,0.55)', fontWeight: 600 }}>Photo</span>
-        {!readOnly && (
-          <div className={styles.cardHeaderActions} onPointerDown={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              className={styles.iconBtn}
-              title="Link to another item"
-              onClick={onStartLink}
-            >
-              Link
-            </button>
-            <button
-              type="button"
-              className={styles.iconBtn}
-              title="Delete photo"
-              onClick={onDelete}
-            >
-              ×
-            </button>
-          </div>
-        )}
-      </div>
+
+      {!readOnly && (
+        <div
+          className={styles.focusHandlesTop}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className={styles.handleBtn}
+            title="Drag to move"
+            onPointerDown={(e) => {
+              if (linkModeActive || readOnly) return;
+              e.stopPropagation();
+              onSelect();
+              onStartDrag(e);
+            }}
+          >
+            Move
+          </button>
+          <button
+            type="button"
+            className={styles.handleBtn}
+            title="Link to another item"
+            onClick={onStartLink}
+          >
+            Link
+          </button>
+          <button
+            type="button"
+            className={styles.handleBtn}
+            title="Delete photo"
+            onClick={onDelete}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <div className={styles.photoFrame}>
         {objectUrl ? (
           <img className={styles.photoImg} src={objectUrl} alt={item.caption || 'Pinned photo'} />
         ) : (
-          <div className={styles.photoPlaceholder}>Loading photo...</div>
+          <div className={styles.photoPlaceholder}>Developing...</div>
         )}
       </div>
 
@@ -120,9 +141,11 @@ export const PhotoCard: React.FC<PhotoCardProps> = ({
         className={styles.captionInput}
         type="text"
         value={captionDraft}
-        placeholder="Add a caption..."
+        placeholder="Caption..."
         disabled={readOnly}
         maxLength={500}
+        onFocus={onSelect}
+        onPointerDown={(e) => e.stopPropagation()}
         onChange={(e) => setCaptionDraft(e.target.value)}
         onBlur={commitCaption}
         onKeyDown={(e) => {

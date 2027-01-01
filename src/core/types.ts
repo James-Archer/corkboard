@@ -117,6 +117,13 @@ export type BoardCommand =
     }
   | {
       commandId: string;
+      type: 'UPDATE_LINK_LABEL';
+      linkId: string;
+      label: string;
+      expectedVersion: number;
+    }
+  | {
+      commandId: string;
       type: 'DELETE_LINK';
       linkId: string;
     }

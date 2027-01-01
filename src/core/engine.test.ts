@@ -193,6 +193,37 @@ describe('corkboard core engine', () => {
     expect(dupLink.ok).toBe(false);
     if (!dupLink.ok) expect(dupLink.rejection.code).toBe('DUPLICATE_LINK');
 
+    const labelOk = applyCommand(
+      board,
+      {
+        commandId: 'c-label',
+        type: 'UPDATE_LINK_LABEL',
+        linkId: 'l1',
+        label: 'suspect met here',
+        expectedVersion: 1,
+      },
+      { actorId: 'guest' }
+    );
+    expect(labelOk.ok).toBe(true);
+    if (!labelOk.ok) return;
+    board = labelOk.state;
+    expect(board.links['l1']?.label).toBe('suspect met here');
+    expect(board.links['l1']?.version).toBe(2);
+
+    const staleLabel = applyCommand(
+      board,
+      {
+        commandId: 'c-label-stale',
+        type: 'UPDATE_LINK_LABEL',
+        linkId: 'l1',
+        label: 'stale',
+        expectedVersion: 1,
+      },
+      { actorId: 'host' }
+    );
+    expect(staleLabel.ok).toBe(false);
+    if (!staleLabel.ok) expect(staleLabel.rejection.code).toBe('VERSION_CONFLICT');
+
     const del = applyCommand(
       board,
       {

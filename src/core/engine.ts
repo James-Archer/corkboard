@@ -14,6 +14,7 @@ const VALID_NOTE_COLORS = new Set<NoteColor>(['yellow', 'pink', 'blue', 'green',
 const VALID_LINK_COLORS = new Set<LinkColor>(['red', 'blue', 'gold', 'green', 'charcoal']);
 const MAX_NOTE_TEXT_LENGTH = 5000;
 const MAX_CAPTION_LENGTH = 500;
+const MAX_LINK_LABEL_LENGTH = 80;
 const MAX_TITLE_LENGTH = 120;
 const MAX_COORD = 50000;
 
@@ -396,7 +397,7 @@ export function applyCommand(
         fromId: command.fromId,
         toId: command.toId,
         color,
-        label: command.label?.slice(0, 80),
+        label: command.label?.slice(0, MAX_LINK_LABEL_LENGTH),
         version: 1,
       };
 
@@ -407,6 +408,47 @@ export function applyCommand(
           revision: nextRevision,
           updatedAt: timestamp,
           links: { ...state.links, [newLink.id]: newLink },
+        },
+        event: {
+          revision: nextRevision,
+          commandId: command.commandId,
+          actorId: ctx.actorId,
+          timestamp,
+          command,
+        },
+      };
+    }
+
+    case 'UPDATE_LINK_LABEL': {
+      const existing = state.links[command.linkId];
+      if (!existing) {
+        return reject(command.commandId, 'LINK_NOT_FOUND', 'Link no longer exists.');
+      }
+      if (existing.version !== command.expectedVersion) {
+        return reject(
+          command.commandId,
+          'VERSION_CONFLICT',
+          'Link label was modified by another user.'
+        );
+      }
+      if (typeof command.label !== 'string' || command.label.length > MAX_LINK_LABEL_LENGTH) {
+        return reject(command.commandId, 'INVALID_PAYLOAD', 'Link label exceeds allowed length.');
+      }
+
+      const trimmed = command.label.trim();
+      const updated: BoardLink = {
+        ...existing,
+        label: trimmed || undefined,
+        version: existing.version + 1,
+      };
+
+      return {
+        ok: true,
+        state: {
+          ...state,
+          revision: nextRevision,
+          updatedAt: timestamp,
+          links: { ...state.links, [updated.id]: updated },
         },
         event: {
           revision: nextRevision,

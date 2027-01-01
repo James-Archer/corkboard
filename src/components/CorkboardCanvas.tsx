@@ -177,6 +177,9 @@ export const CorkboardCanvas: React.FC<CorkboardCanvasProps> = ({
 
   const startPanning = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     setSelectedItemId(null);
     setSelectedLinkId(null);
     setIsPanning(true);
@@ -251,16 +254,19 @@ export const CorkboardCanvas: React.FC<CorkboardCanvasProps> = ({
       onNotify('Pick a different item to connect.');
       return;
     }
+    const newLinkId = crypto.randomUUID();
     onDispatchCommand({
       commandId: crypto.randomUUID(),
       type: 'CREATE_LINK',
-      linkId: crypto.randomUUID(),
+      linkId: newLinkId,
       fromId: linkSourceId,
       toId: targetItemId,
       color: 'red',
     });
     setLinkModeActive(false);
     setLinkSourceId(null);
+    setSelectedItemId(null);
+    setSelectedLinkId(newLinkId);
   };
 
   const mergedPreviews: Record<string, DragPreviewPayload> = {
@@ -352,6 +358,15 @@ export const CorkboardCanvas: React.FC<CorkboardCanvasProps> = ({
                 setSelectedLinkId(linkId);
                 setSelectedItemId(null);
               }}
+              onUpdateLinkLabel={(linkId, label, expectedVersion) =>
+                onDispatchCommand({
+                  commandId: crypto.randomUUID(),
+                  type: 'UPDATE_LINK_LABEL',
+                  linkId,
+                  label,
+                  expectedVersion,
+                })
+              }
               onDeleteLink={(linkId) => {
                 onDispatchCommand({
                   commandId: crypto.randomUUID(),
